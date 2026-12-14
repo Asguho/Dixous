@@ -2,7 +2,10 @@
   "name": "@asguho/dixous",
   "version": "0.2.1",
   "license": "MIT",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rate-limit": "./src/rate-limit.ts"
+  },
   "compilerOptions": {
     "lib": [
       "deno.ns",

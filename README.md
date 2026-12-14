@@ -217,6 +217,36 @@ Without the extension, `query` is not part of the request options.
 
 The same mechanism can power retries, authentication, caching, logging, tracing, rate limiting, and more.
 
+## Honor 429 rate limits
+
+`dixous/rate-limit` ships one such extension. When a response is `429 Too Many Requests`, it pauses every later request to the same host for the response's `Retry-After` (seconds or an HTTP date), or `defaultPauseMs` when it has none:
+
+```ts
+import { Dixous } from "dixous"
+import { rateLimit } from "dixous/rate-limit"
+
+const api = Dixous.create({
+  extensions: [rateLimit({ defaultPauseMs: 30_000, maxWaitMs: 60_000 })],
+})
+```
+
+The 429 response itself is returned unchanged, so `.json()` still rejects with `UnexpectedResponseError` and `.match({ 429: ... })` still sees it. Requests made during a pause wait it out; when more than `maxWaitMs` remains they reject with `RateLimitedError` instead. Aborting a request's signal ends its wait.
+
+Pauses live in the extension's own memory by default. To pause several processes together, pass a shared `store`, for example one backed by Redis:
+
+```ts
+const api = Dixous.create({
+  extensions: [rateLimit({
+    store: {
+      remainingMs: key => redis.pTTL(`paused:${key}`),
+      pause: async (key, ms) => { await redis.set(`paused:${key}`, "1", { PX: ms }) },
+    },
+  })],
+})
+```
+
+`key` chooses which requests share a pause; it defaults to the request URL's host.
+
 ## Native when you need it
 
 Use `.response()` whenever the HTTP response itself is part of your application logic:
